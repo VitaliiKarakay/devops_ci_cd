@@ -1,0 +1,48 @@
+replicaCount: 2
+
+image:
+  repository: 123456789012.dkr.ecr.us-west-2.amazonaws.com/lesson-8-9-django-app
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8000
+
+containerPort: 8000
+
+config:
+  DJANGO_DEBUG: "False"
+  DJANGO_ALLOWED_HOSTS: "*,localhost,127.0.0.1"
+  DJANGO_SECRET_KEY: "replace-me"
+  DB_NAME: "django_db"
+  DB_USER: "django_user"
+  DB_PASSWORD: "django_password"
+  DB_HOST: "postgres-service"
+  DB_PORT: "5432"
+  DJANGO_SETTINGS_MODULE: "devops_ci_cd.settings"
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+ingress:
+  enabled: false
+  className: nginx
+  host: yourdomain.com
+  path: /
+  pathType: Prefix
+  tls: false
+  clusterIssuer: letsencrypt-prod
+  annotations: {}

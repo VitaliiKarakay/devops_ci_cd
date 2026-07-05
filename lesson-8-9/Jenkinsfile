@@ -1,0 +1,108 @@
+pipeline {
+  agent {
+    kubernetes {
+      defaultContainer 'jnlp'
+      yaml """
+apiVersion: v1
+kind: Pod
+spec:
+  serviceAccountName: jenkins
+  containers:
+    - name: kaniko
+      image: gcr.io/kaniko-project/executor:v1.23.2-debug
+      command: ["/busybox/cat"]
+      tty: true
+      volumeMounts:
+        - name: docker-config
+          mountPath: /kaniko/.docker
+    - name: git
+      image: alpine/git:2.47.0
+      command: ["cat"]
+      tty: true
+  volumes:
+    - name: docker-config
+      emptyDir: {}
+"""
+    }
+  }
+
+  environment {
+    AWS_REGION = 'us-west-2'
+    ECR_REPOSITORY = '123456789012.dkr.ecr.us-west-2.amazonaws.com/lesson-8-9-django-app'
+    GITOPS_REPOSITORY = 'https://github.com/your-org/django-gitops.git'
+    GITOPS_BRANCH = 'main'
+    GITOPS_VALUES_FILE = 'charts/django-app/values.yaml'
+    IMAGE_TAG = "${env.BUILD_NUMBER}"
+  }
+
+  options {
+    timestamps()
+    disableConcurrentBuilds()
+  }
+
+  stages {
+    stage('Checkout source') {
+      steps {
+        checkout scm
+      }
+    }
+
+    stage('Prepare ECR auth') {
+      steps {
+        withCredentials([
+          usernamePassword(credentialsId: 'aws-ecr-creds', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY')
+        ]) {
+          container('kaniko') {
+            sh '''
+              mkdir -p /kaniko/.docker
+              cat > /kaniko/.docker/config.json <<EOF
+              {"credsStore":"ecr-login"}
+              EOF
+            '''
+          }
+        }
+      }
+    }
+
+    stage('Build and push image to ECR') {
+      steps {
+        withCredentials([
+          usernamePassword(credentialsId: 'aws-ecr-creds', usernameVariable: 'AWS_ACCESS_KEY_ID', passwordVariable: 'AWS_SECRET_ACCESS_KEY')
+        ]) {
+          container('kaniko') {
+            sh '''
+              /kaniko/executor \
+                --context "${WORKSPACE}/app" \
+                --dockerfile "${WORKSPACE}/app/Dockerfile" \
+                --destination "${ECR_REPOSITORY}:${IMAGE_TAG}" \
+                --destination "${ECR_REPOSITORY}:latest" \
+                --cache=true
+            '''
+          }
+        }
+      }
+    }
+
+    stage('Update GitOps repository') {
+      steps {
+        withCredentials([
+          usernamePassword(credentialsId: 'gitops-http-creds', usernameVariable: 'GIT_USERNAME', passwordVariable: 'GIT_TOKEN')
+        ]) {
+          container('git') {
+            sh '''
+              rm -rf gitops
+              git clone --branch "${GITOPS_BRANCH}" "https://${GIT_USERNAME}:${GIT_TOKEN}@${GITOPS_REPOSITORY#https://}" gitops
+              cd gitops
+              sed -i "s|^  tag:.*|  tag: ${IMAGE_TAG}|" "${GITOPS_VALUES_FILE}"
+              git config user.name "Jenkins"
+              git config user.email "jenkins@local"
+              git add "${GITOPS_VALUES_FILE}"
+              git commit -m "ci: update django image tag to ${IMAGE_TAG}" || echo "No changes to commit"
+              git push origin "${GITOPS_BRANCH}"
+            '''
+          }
+        }
+      }
+    }
+  }
+}

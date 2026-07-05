@@ -1,0 +1,63 @@
+controller:
+  admin:
+    username: ${admin_username}
+    password: ${admin_password}
+
+  serviceType: LoadBalancer
+
+  ingress:
+    enabled: false
+    hostName: ${ingress_host}
+
+  installPlugins:
+    - kubernetes:4306.vc91e951ea_eb_d
+    - workflow-aggregator:600.vb_57cdd26fdd7
+    - git:5.5.2
+    - configuration-as-code:1932.v75cb_b_f1b_698d
+    - credentials:1383.vfee6b_095f0a_3
+    - credentials-binding:681.vf91669a_32e45
+
+  JCasC:
+    defaultConfig: true
+    configScripts:
+      jenkins-casc: |
+        jenkins:
+          systemMessage: "Lesson 8-9 Jenkins managed by Terraform and Helm"
+          numExecutors: 0
+          clouds:
+            - kubernetes:
+                name: "kubernetes"
+                namespace: "${namespace}"
+                jenkinsUrl: "http://jenkins.${namespace}.svc.cluster.local:8080"
+                jenkinsTunnel: "jenkins-agent.${namespace}.svc.cluster.local:50000"
+                containerCapStr: "10"
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: aws-ecr-creds
+                      username: ${aws_access_key_id}
+                      password: ${aws_secret_access_key}
+                      description: AWS credentials for ECR push
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: gitops-http-creds
+                      username: ${git_username}
+                      password: ${git_token}
+                      description: Git credentials for GitOps repository
+
+agent:
+  enabled: true
+
+persistence:
+  enabled: true
+  size: 20Gi
+
+rbac:
+  create: true
+
+serviceAccount:
+  create: true
+  name: jenkins

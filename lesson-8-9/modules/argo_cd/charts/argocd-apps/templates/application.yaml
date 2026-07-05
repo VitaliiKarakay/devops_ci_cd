@@ -1,0 +1,23 @@
+{{- range .Values.applications }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ .name }}
+  namespace: {{ .namespace }}
+spec:
+  project: {{ .project }}
+  source:
+    repoURL: {{ .repoURL | quote }}
+    targetRevision: {{ .targetRevision | quote }}
+    path: {{ .path | quote }}
+    helm:
+      releaseName: {{ .releaseName | quote }}
+      valueFiles:
+{{ toYaml .valuesFiles | indent 8 }}
+  destination:
+    server: {{ .destination.server | quote }}
+    namespace: {{ .destination.namespace | quote }}
+  syncPolicy:
+{{ toYaml .syncPolicy | indent 4 }}
+---
+{{- end }}
