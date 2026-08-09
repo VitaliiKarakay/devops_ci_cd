@@ -14,7 +14,7 @@ controller:
     - workflow-aggregator:600.vb_57cdd26fdd7
     - git:5.5.2
     - configuration-as-code:2036.v0b_c2de701dcb_
-    - credentials-binding:702.vfe613e537e88
+    - credentials-binding:719.v80e905ef14eb_
 
   JCasC:
     defaultConfig: true
