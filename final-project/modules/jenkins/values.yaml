@@ -10,7 +10,7 @@ controller:
     hostName: ${ingress_host}
 
   installPlugins:
-    - kubernetes:4306.vc91e951ea_eb_d
+    - kubernetes:4540.v612369217f87
     - workflow-aggregator:600.vb_57cdd26fdd7
     - git:5.5.2
     - configuration-as-code:2036.v0b_c2de701dcb_
