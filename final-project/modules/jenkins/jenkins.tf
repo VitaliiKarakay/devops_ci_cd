@@ -34,5 +34,8 @@ resource "helm_release" "jenkins" {
     })
   ]
 
-  depends_on = [kubernetes_namespace.this]
+  depends_on = [
+    kubernetes_namespace.this,
+    kubernetes_storage_class_v1.ebs_gp3
+  ]
 }

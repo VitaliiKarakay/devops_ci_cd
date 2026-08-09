@@ -22,3 +22,13 @@ resource "helm_release" "kube_prometheus_stack" {
 
   depends_on = [kubernetes_namespace.this]
 }
+
+resource "helm_release" "metrics_server" {
+  name             = "metrics-server"
+  namespace        = "kube-system"
+  repository       = "https://kubernetes-sigs.github.io/metrics-server/"
+  chart            = "metrics-server"
+  version          = var.metrics_server_chart_version
+  create_namespace = false
+  timeout          = 300
+}

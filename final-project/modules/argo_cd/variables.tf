@@ -62,3 +62,7 @@ variable "application_release_name" {
 variable "application_values_file" {
   type = string
 }
+
+variable "application_secret_name" {
+  type = string
+}

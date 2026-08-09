@@ -14,6 +14,10 @@ spec:
       releaseName: {{ .releaseName | quote }}
       valueFiles:
 {{ toYaml .valuesFiles | indent 8 }}
+{{- if .parameters }}
+      parameters:
+{{ toYaml .parameters | indent 8 }}
+{{- end }}
   destination:
     server: {{ .destination.server | quote }}
     namespace: {{ .destination.namespace | quote }}

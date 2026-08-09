@@ -6,6 +6,9 @@ This project combines the previous Terraform modules into one AWS DevOps infrast
 - EKS cluster with EBS CSI add-on
 - ECR repository for the Django image
 - reusable RDS module with standalone RDS or Aurora mode
+- Kubernetes Secret wired to the RDS writer endpoint for Django
+- database migrations as a Helm pre-install/pre-upgrade Job
+- metrics-server for HPA CPU metrics
 - Jenkins installed through Helm
 - Argo CD installed through Helm
 - Prometheus and Grafana installed through `kube-prometheus-stack`
@@ -17,6 +20,7 @@ The code is prepared for review and for a real `terraform apply` after replacing
 
 ```text
 final-project/
+├── bootstrap/
 ├── main.tf
 ├── backend.tf
 ├── outputs.tf
@@ -72,20 +76,20 @@ Before a real AWS run, replace or review these values.
 
 Required placeholders:
 
-- [backend.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/backend.tf): `your-unique-final-project-state-bucket`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `rds_password`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `jenkins_admin_password`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `grafana_admin_password`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `aws_access_key_id`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `aws_secret_access_key`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `git_credentials_username`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `git_credentials_token`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `gitops_repository_url`
-- [variables.tf](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/variables.tf): `source_repository_url`
-- [charts/django-app/values.yaml](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/charts/django-app/values.yaml): ECR image repository placeholder
-- [charts/django-app/values.yaml](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/charts/django-app/values.yaml): `DJANGO_SECRET_KEY`
-- [Django/Jenkinsfile](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/Django/Jenkinsfile): `ECR_REPOSITORY`
-- [Django/Jenkinsfile](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/Django/Jenkinsfile): `GITOPS_REPOSITORY`
+- [backend.tf](backend.tf): `your-unique-final-project-state-bucket`
+- [variables.tf](variables.tf): `rds_password`
+- [variables.tf](variables.tf): `django_secret_key`
+- [variables.tf](variables.tf): `jenkins_admin_password`
+- [variables.tf](variables.tf): `grafana_admin_password`
+- [variables.tf](variables.tf): `aws_access_key_id`
+- [variables.tf](variables.tf): `aws_secret_access_key`
+- [variables.tf](variables.tf): `git_credentials_username`
+- [variables.tf](variables.tf): `git_credentials_token`
+- [variables.tf](variables.tf): `gitops_repository_url`
+- [variables.tf](variables.tf): `source_repository_url`
+- [charts/django-app/values.yaml](charts/django-app/values.yaml): ECR image repository placeholder
+- [Django/Jenkinsfile](Django/Jenkinsfile): `ECR_REPOSITORY`
+- [Django/Jenkinsfile](Django/Jenkinsfile): `GITOPS_REPOSITORY`
 
 Recommended values to review:
 
@@ -135,22 +139,30 @@ The module always creates:
 
 ## Terraform Commands
 
-For local syntax checks without remote state:
+Create the remote state backend before running the main project. The bootstrap root uses local state on its first apply and creates only the S3 bucket and DynamoDB lock table.
 
 ```bash
-cd final-project
-terraform init -backend=false
-terraform fmt -recursive
-terraform validate
+cd final-project/bootstrap
+AWS_PROFILE=final-project terraform init
+AWS_PROFILE=final-project terraform plan -out=bootstrap.tfplan
+AWS_PROFILE=final-project terraform apply bootstrap.tfplan
+cp backend.tf.example backend.tf
+AWS_PROFILE=final-project terraform init -migrate-state
 ```
 
-For real deployment:
+The `bootstrap/backend.tf` file is ignored by Git. After the state migration, deploy the main project:
 
 ```bash
 cd final-project
-terraform init
-terraform plan
-terraform apply
+AWS_PROFILE=final-project terraform init
+AWS_PROFILE=final-project terraform plan
+```
+
+Review the plan before applying it. Use a targeted ECR plan if the initial Django image must be pushed before the full infrastructure deployment:
+
+```bash
+AWS_PROFILE=final-project terraform plan -target=module.ecr -out=ecr.tfplan
+AWS_PROFILE=final-project terraform apply ecr.tfplan
 ```
 
 After apply:
@@ -167,7 +179,14 @@ kubectl get all -n jenkins
 kubectl get all -n argocd
 kubectl get all -n monitoring
 kubectl get applications -n argocd
+kubectl get deployment metrics-server -n kube-system
+kubectl top nodes
+kubectl get hpa -n django-app
 ```
+
+## Post-deployment Screenshots
+
+Follow [docs/post-deploy-screenshots.md](docs/post-deploy-screenshots.md) after deployment. It lists the four screenshots required to demonstrate the RDS connection and migrations, Argo CD health, HPA CPU metrics, and internal-only Jenkins/Argo CD services.
 
 ## Port Forwarding
 
@@ -197,7 +216,7 @@ kubectl port-forward svc/monitoring-kube-prometheus-prometheus 9090:9090 -n moni
 
 ## Jenkins Validation
 
-Open `http://localhost:8080`, create or run a Pipeline job from [Django/Jenkinsfile](/Users/v.karakai/PycharmProjects/devops_ci_cd/final-project/Django/Jenkinsfile).
+Open `http://localhost:8080`, create or run a Pipeline job from [Django/Jenkinsfile](Django/Jenkinsfile).
 
 Expected pipeline behavior:
 

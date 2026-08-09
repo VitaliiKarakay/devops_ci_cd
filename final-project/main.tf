@@ -13,12 +13,6 @@ provider "aws" {
   region = var.aws_region
 }
 
-module "s3_backend" {
-  source      = "./modules/s3-backend"
-  bucket_name = var.backend_bucket_name
-  table_name  = var.backend_table_name
-}
-
 module "vpc" {
   source             = "./modules/vpc"
   vpc_cidr_block     = var.vpc_cidr_block
@@ -89,6 +83,21 @@ module "rds" {
   }
 }
 
+module "application_config" {
+  source = "./modules/application_config"
+
+  cluster_name                       = module.eks.cluster_name
+  cluster_endpoint                   = module.eks.cluster_endpoint
+  cluster_certificate_authority_data = module.eks.cluster_certificate_authority_data
+  namespace                          = var.application_namespace
+  database_name                      = var.rds_db_name
+  database_username                  = var.rds_username
+  database_password                  = var.rds_password
+  database_host                      = module.rds.endpoint
+  database_port                      = module.rds.port
+  django_secret_key                  = var.django_secret_key
+}
+
 module "jenkins" {
   source = "./modules/jenkins"
 
@@ -128,11 +137,12 @@ module "argo_cd" {
   gitops_repository_username         = var.git_credentials_username
   gitops_repository_password         = var.git_credentials_token
   application_name                   = var.argocd_application_name
-  application_namespace              = var.application_namespace
+  application_namespace              = module.application_config.namespace
   application_project                = var.argocd_application_project
   application_path                   = var.argocd_application_path
   application_release_name           = var.argocd_application_release_name
   application_values_file            = var.argocd_application_values_file
+  application_secret_name            = module.application_config.secret_name
 }
 
 module "monitoring" {
@@ -143,6 +153,7 @@ module "monitoring" {
   cluster_certificate_authority_data = module.eks.cluster_certificate_authority_data
   namespace                          = var.monitoring_namespace
   chart_version                      = var.monitoring_chart_version
+  metrics_server_chart_version       = var.metrics_server_chart_version
   grafana_admin_password             = var.grafana_admin_password
   grafana_hostname                   = var.grafana_hostname
 }

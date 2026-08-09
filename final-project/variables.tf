@@ -65,9 +65,9 @@ variable "cluster_name" {
 }
 
 variable "kubernetes_version" {
-  description = "Kubernetes version for the EKS cluster."
+  description = "Kubernetes version for the EKS cluster. Update this when AWS retires a version."
   type        = string
-  default     = "1.29"
+  default     = "1.36"
 }
 
 variable "cluster_role_name" {
@@ -91,7 +91,7 @@ variable "node_group_name" {
 variable "node_desired_size" {
   description = "Desired number of worker nodes."
   type        = number
-  default     = 2
+  default     = 3
 }
 
 variable "node_min_size" {
@@ -107,9 +107,9 @@ variable "node_max_size" {
 }
 
 variable "node_instance_types" {
-  description = "EC2 instance types used by the EKS node group."
+  description = "Free Tier eligible EC2 instance types used by the EKS node group."
   type        = list(string)
-  default     = ["t3.medium"]
+  default     = ["t3.small"]
 }
 
 variable "rds_identifier" {
@@ -133,13 +133,13 @@ variable "rds_engine" {
 variable "rds_engine_version" {
   description = "Database engine version."
   type        = string
-  default     = "15.4"
+  default     = "15.18"
 }
 
 variable "rds_instance_class" {
-  description = "Instance class for the database."
+  description = "Free Tier eligible instance class for the database."
   type        = string
-  default     = "db.t3.medium"
+  default     = "db.t3.micro"
 }
 
 variable "rds_multi_az" {
@@ -164,7 +164,12 @@ variable "rds_password" {
   description = "Master password."
   type        = string
   sensitive   = true
-  default     = "replace-me-password"
+}
+
+variable "django_secret_key" {
+  description = "Django SECRET_KEY stored in the Kubernetes application Secret."
+  type        = string
+  sensitive   = true
 }
 
 variable "rds_port" {
@@ -228,9 +233,9 @@ variable "rds_storage_encrypted" {
 }
 
 variable "rds_backup_retention_period" {
-  description = "Backup retention period in days."
+  description = "Backup retention period in days. Free Tier accounts allow at most one day."
   type        = number
-  default     = 7
+  default     = 1
 }
 
 variable "rds_deletion_protection" {
@@ -439,6 +444,12 @@ variable "monitoring_chart_version" {
   description = "kube-prometheus-stack Helm chart version."
   type        = string
   default     = "61.7.2"
+}
+
+variable "metrics_server_chart_version" {
+  description = "metrics-server Helm chart version."
+  type        = string
+  default     = "3.12.2"
 }
 
 variable "grafana_admin_password" {

@@ -1,11 +1,11 @@
 output "terraform_state_bucket_url" {
   description = "URL of the S3 bucket used for Terraform state."
-  value       = module.s3_backend.s3_bucket_url
+  value       = "s3://${var.backend_bucket_name}"
 }
 
 output "terraform_lock_table_name" {
-  description = "Name of the DynamoDB lock table."
-  value       = module.s3_backend.dynamodb_table_name
+  description = "Name of the DynamoDB table used for Terraform state locking."
+  value       = var.backend_table_name
 }
 
 output "vpc_id" {

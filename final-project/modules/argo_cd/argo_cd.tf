@@ -48,6 +48,12 @@ resource "helm_release" "applications" {
           path           = var.application_path
           releaseName    = var.application_release_name
           valuesFiles    = [var.application_values_file]
+          parameters = [
+            {
+              name  = "secrets.existingSecret"
+              value = var.application_secret_name
+            }
+          ]
           destination = {
             server    = "https://kubernetes.default.svc"
             namespace = var.application_namespace

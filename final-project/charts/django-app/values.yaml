@@ -1,7 +1,7 @@
 replicaCount: 2
 
 image:
-  repository: 123456789012.dkr.ecr.us-west-2.amazonaws.com/final-project-django-app
+  repository: 997916278468.dkr.ecr.us-west-2.amazonaws.com/final-project-django-app
   tag: latest
   pullPolicy: IfNotPresent
 
@@ -15,12 +15,9 @@ containerPort: 8000
 config:
   DJANGO_DEBUG: "True"
   DJANGO_ALLOWED_HOSTS: "*"
-  DJANGO_SECRET_KEY: "replace-me"
-  DB_NAME: "django_db"
-  DB_USER: "django_user"
-  DB_PASSWORD: "django_password"
-  DB_HOST: "postgres-service"
-  DB_PORT: "5432"
+
+secrets:
+  existingSecret: django-app-secrets
 
 autoscaling:
   enabled: true

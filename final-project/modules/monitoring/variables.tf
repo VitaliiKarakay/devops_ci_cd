@@ -25,6 +25,12 @@ variable "chart_version" {
   default     = "61.7.2"
 }
 
+variable "metrics_server_chart_version" {
+  description = "metrics-server Helm chart version."
+  type        = string
+  default     = "3.12.2"
+}
+
 variable "grafana_admin_password" {
   description = "Grafana admin password."
   type        = string
